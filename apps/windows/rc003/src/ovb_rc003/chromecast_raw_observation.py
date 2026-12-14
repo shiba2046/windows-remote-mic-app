@@ -22,7 +22,16 @@ def _hid_key_report(model, report):
     if model == "b":
         payload = report[1:] if len(report) == 3 and report[0] in (0, 2) else report
         return _consumer_report(payload)
-    payload = report[1:] if len(report) == 9 and report[0] in (0, 1) else report
+    if len(report) == 9 and report[0] in (0, 1):
+        payload = report[1:]
+    elif len(report) == 2 and report[0] == 1:
+        # The bound Quarbor endpoint prefixes the A remote's one-byte key
+        # report with its HID report ID (observed as 01 <code>). Without this
+        # the two-byte report reached _private_report unchanged, failed the
+        # eight-byte check and was dropped as input_payload_unavailable.
+        payload = report[1:]
+    else:
+        payload = report
     return _private_report(payload)
 
 
