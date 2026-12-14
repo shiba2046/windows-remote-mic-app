@@ -191,8 +191,9 @@ async def receive(identity, parent, pipe):
                     if announced:
                         pipe.write(events.encode_edge(edge))
                 if receiver._input_uncertain and hid_tap is None:
-                    if getattr(sys, "frozen", False):
-                        raise PipeError("input_payload_unavailable")
+                    # Patched: the packaged build must keep the Frida HID fallback.
+                    # ETW only yields the report header on some Windows builds, and
+                    # without this path ordinary buttons stay dead in the release exe.
                     from .chromecast_hid_tap_windows import HidTap
 
                     receiver.begin_hid_fallback(time.monotonic())

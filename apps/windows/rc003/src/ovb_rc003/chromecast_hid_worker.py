@@ -281,7 +281,14 @@ async def _receive_once(identity, parent, pipe, recovery):
                 initialize = None
                 stage = "capture"
                 receiver = HidButtonReceiver(identity.entity, identity.generation)
-                classic_input = isinstance(getattr(device, "classic_input_model", None), tuple)
+                # Patched: model A (18d1:9450:0110) must not take the ETW classic
+                # route. On this host ETW yields only the report header, and the
+                # release build has no other ordinary-input path, so buttons stay
+                # dead. Route it to the Frida HidTap instead; model B and the
+                # Google TV path are untouched.
+                _classic_model = getattr(device, "classic_input_model", None)
+                classic_input = (isinstance(_classic_model, tuple)
+                                 and _classic_model != (0x18D1, 0x9450, 0x0110))
                 if classic_input:
                     options = {}
                     from .xiaomi_input_recovery_windows import chromecast_keyboard_binding
@@ -319,10 +326,11 @@ async def _receive_once(identity, parent, pipe, recovery):
                 else:
                     if getattr(device, "google_tv_input", False) is True:
                         tap = GoogleTvInput(identity.entity, collect_key_samples=start["mode"] == "run")
-                    elif not getattr(sys, "frozen", False):
-                        tap = HidTap(identity.entity)
                     else:
-                        raise PipeError("unsupported_layout")
+                        # Patched: allow HidTap in the packaged build. Upstream
+                        # reserved it for source runs only, which leaves the
+                        # release exe with no ordinary-input path at all.
+                        tap = HidTap(identity.entity)
                     tap_start = asyncio.create_task(asyncio.to_thread(tap.start))
                 tap_started = time.monotonic()
                 deadline = tap_started + 25
